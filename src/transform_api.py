@@ -1,65 +1,63 @@
 """Stage | Mechanism | Tag | Requirements
 -------|-----------|-----|-------------
-HEALTH | Report local service readiness | [mandatory] | R1
-TEMPLATE | Generate a starter Rules workbook in memory | [mandatory] | R2
-INGEST | Bound and parse one uploaded XLSX rules sheet | [mandatory] | R3,R5
-PROJECT | Load Gamefile, descriptor template, and explicit Structure root | [mandatory] | R4
-PLAN | Apply ordered rules to fresh in-memory project models | [mandatory] | R6-R9
-PUBLISH | Stage changed files as a new relative-path overlay | [mandatory] | R10-R11
-PROGRESS | Render per-rule Entry traversal in the service terminal | [mandatory] | R13
-SERVE | Expose preview/apply over a loopback-only FastAPI service | [mandatory] | R1,R3,R12-R13
+HEALTH | Report readiness without opening project files | [mandatory] | R1
+TEMPLATES | Generate Rules and CTPEdQA workbook templates | [mandatory] | R2-R3
+INGEST | Parse bounded operation rules and cached QA expectations | [mandatory] | R4,R6,R9,R18
+PROJECT | Load one Gamefile project through the shared app model | [mandatory] | R5
+TRANSFORM | Apply ordered rules through File.mass_modify | [mandatory] | R7-R8,R12
+COMPARE | Compare final scalar values with complete workbook expectations | [mandatory] | R9-R10
+PREVIEW | Return rule summaries and QA mismatches without file writes | [mandatory] | R11
+PUBLISH | Stage changed files as an atomic relative-path overlay | [mandatory] | R13-R14
+CLI | Run required QA and publish through the same service functions | [mandatory] | R17
+TARGETED | Seed a named Entry value and transform only that Entry | [mandatory] | R19-R22
+PROGRESS | Render per-rule Entry traversal in the service terminal | [mandatory] | R16
+SERVE | Expose preview/apply over a loopback-only FastAPI service | [mandatory] | R1,R4,R15-R16
 
-R1. WHEN GET /health is called, return readiness without reading project data.
-R2. WHEN the template route is called, return the exact Rules workbook schema.
-R3. WHEN preview/apply is called, require the uploaded XLSX and project paths
-    as multipart form data; apply additionally requires an output directory.
-R4. WHEN a Gamefile is loaded, delegate path inference and project validation to
-    app.load_gamefile with the supplied template and Structure root.
-R5. WHEN a workbook is read, require one Rules sheet, exact ordered headers,
-    1-500 populated rows, and <=10 MiB; reject Excel formula cells and malformed
-    rule rows with their worksheet row number.
-R6. WHEN a rule is executed, resolve one declared .ces and exact field path,
-    apply an allowlisted operation to all Entries, and preserve worksheet order.
-R7. WHEN Formula is used, delegate to File.mass_modify and
-    app.resolve_project_formula_reference; formulas read the staged project at
-    the beginning of their own rule and are never reevaluated.
-R8. WHEN preview runs, use fresh in-memory models and return per-rule counts,
-    up to ten changed-value samples, and changed relative output paths; write no
-    files.
-R9. WHEN apply runs, run all rules against a fresh in-memory project and stage
-    only changed project data Files relative to the inferred data root.
-R10. WHEN publication succeeds, rename a complete temporary sibling directory
-     to the requested new output directory; reject existing, source-equal, or
-     source-descendant destinations and leave source files untouched.
-R11. IF workbook, project, rule, serialization, or publication validation fails,
-     THEN return an actionable client error and leave no partial output folder.
-R12. WHEN the service is launched from this module, bind only to 127.0.0.1.
-R13. WHEN a rule runs, render an Entry-count tqdm bar in the service terminal;
-     close it on success or failure and do not stream it through HTTP.
+R1. When GET /health is called, the system shall return readiness without reading project data.
+R2. When the Rules template route is called, the system shall return the exact operation workbook schema.
+R3. When the QA template route is called, the system shall return the exact expectation workbook schema.
+R4. When preview or apply is called, the system shall accept the Rules workbook and optional QA workbook; apply shall also require an output directory.
+R5. When a Gamefile is loaded, the system shall delegate path inference and validation to app.load_gamefile.
+R6. When a Rules workbook is read, the system shall require one sheet, exact headers, 1-500 rules, <=10 MiB, and no formula-typed operation cells.
+R7. When a rule is executed, the system shall resolve one declared .ces and exact field path, apply an allowlisted operation, and preserve worksheet order across all Entries.
+R8. When Formula is used, the system shall delegate to File.mass_modify and app.resolve_project_formula_reference.
+R9. When QA is supplied, the system shall require formula cells with cached scalar values, unique target keys, and complete target coverage.
+R10. When QA runs, the system shall compare final in-memory values to cached expectations and report every mismatch.
+R11. When preview runs, the system shall return counts, samples, QA results, and relative changed paths without writing files.
+R12. When apply runs, the system shall stage changed data Files relative to the inferred data root after all rules and QA complete.
+R13. When publication succeeds, the system shall atomically rename a complete temporary sibling to a new output directory outside the source root.
+R14. If workbook, project, rule, QA, serialization, or publication validation fails, then the system shall leave sources and destination untouched.
+R15. When the service is launched, the system shall bind only to 127.0.0.1.
+R16. When an API rule runs, the system shall render and close a terminal progress bar without streaming it through HTTP.
+R17. When CLI apply runs, the system shall require both workbooks and use the API transformation and publication functions.
+R18. When Excel expectations are read, the system shall use cached values and reject missing caches.
+R19. When a targeted Rules worksheet is read, the system shall require exact StructureFile, EntryName, FieldPath, InputValue, Operation, Operand columns.
+R20. When a targeted rule runs, the system shall resolve one unique Entry by name, set its mapped input, then apply the operation only to that Entry.
+R21. When QA runs for targeted rules, the system shall require exactly one expectation for each targeted Entry and field, and reject extras.
+R22. If a targeted Entry is missing or ambiguous, then the system shall stop before publishing any overlay.
 
 CLOSED
-- The GUI remains the existing manual editing path and is not made dependent on
-  FastAPI or openpyxl.
-- The workbook is uploaded on every request and is never read from an arbitrary
-  server-side workbook path.
-- The API transforms all Entries; Entry-name filtering is outside this service.
-- Apply writes a changed-file overlay, never a full game copy or source files.
-- Workbook Formula operands are text in CTPEd's restricted expression grammar;
-  Excel formula cells are rejected.
+- Excel formulas are never evaluated by CTPEd; formula cells are read only for their saved cached result.
+- A cache's recalculation timestamp cannot be proved from the XLSX value alone; the operator must recalculate and save before a run.
+- Apply produces a changed-file overlay for a generator staging handoff; it does not publish into a generator-owned scenario directory.
+- The existing Tk app remains independent of FastAPI and openpyxl.
 
-Preconditions: local caller supplies an accessible gamefile.txt, default.ced,
-and Structure directory; declared target files are format 1/3 and editable.
-Failures: invalid inputs return HTTP 422, source files remain unchanged, and
-temporary staging is removed if output publication fails.
+Preconditions: caller supplies an accessible Gamefile, default.ced, Structure directory, editable format-1/3 target Files, and (for QA) a recalculated workbook with complete expectations. Targeted rules also require unique named Entries.
+Failures: invalid inputs, mismatches, serialization, or publication errors leave source files and output destination untouched.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from io import BytesIO
+import argparse
+from decimal import Decimal, InvalidOperation
+import json
+import math
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 from typing import Any
 from zipfile import BadZipFile
@@ -82,7 +80,13 @@ from file import File as DataFile
 
 MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 MAX_RULES = 500
+MAX_QA_ROWS = 100_000
 RULE_HEADERS = ("StructureFile", "FieldPath", "Operation", "Operand")
+TARGET_RULE_HEADERS = (
+    "StructureFile", "EntryName", "FieldPath", "InputValue", "Operation", "Operand"
+)
+QA_HEADERS = ("StructureFile", "EntryOrdinal", "FieldPath", "Expected")
+QA_SHEET = "CTPEdQA"
 SUPPORTED_OPERATIONS = {"set", "concatenate", "add", "multiply", "formula"}
 WORKBOOK_MEDIA_TYPE = (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -104,6 +108,47 @@ class TransformRule:
     field_path: str
     operation: str
     operand: str
+    entry_name: str | None = None
+    input_value: str | None = None
+
+
+@dataclass(frozen=True)
+class QAExpectation:
+    """One cached expected scalar keyed to a final project value.
+
+    Require: the row came from a validated CTPEdQA worksheet.
+    Guarantee: retain its workbook row and canonical target coordinates.
+    Maintain: do not evaluate the Excel formula or mutate the project.
+    Assert: expected is a cached scalar and Entry ordinals are one-based.
+    """
+
+    row_number: int
+    structure_file: str
+    entry_ordinal: int
+    field_path: str
+    formula: str
+    expected: str | int | float
+
+
+@dataclass(frozen=True)
+class QAResult:
+    """Report one expected-versus-actual project value.
+
+    Require: the expectation key resolves to a loaded Entry and field.
+    Guarantee: expose comparable values and a match result for CLI/API output.
+    Maintain: do not disclose source paths or alter values.
+    Assert: matched is true only when the CTPEd and Excel scalars agree.
+    """
+
+    row_number: int
+    structure_file: str
+    entry_ordinal: int
+    entry_name: str
+    field_path: str
+    formula: str
+    expected: str | int | float
+    actual: str
+    matched: bool
 
 
 @dataclass(frozen=True)
@@ -137,6 +182,8 @@ class TransformRun:
     results: tuple[RuleResult, ...]
     changed_files: tuple[tuple[Path, bytes], ...]
     data_root: Path
+    qa_results: tuple[QAResult, ...] = ()
+    qa_passed: bool | None = None
 
 
 def create_rules_workbook() -> bytes:
@@ -171,6 +218,38 @@ def create_rules_workbook() -> bytes:
     return output.getvalue()
 
 
+def create_qa_workbook() -> bytes:
+    """Return the blank CTPEdQA expectation workbook.
+
+    Require: openpyxl can create an in-memory workbook.
+    Guarantee: return one CTPEdQA sheet with the exact QA headers.
+    Maintain: no workbook is written to disk.
+    Assert: formula results are supplied by Excel when the operator saves it.
+    """
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = QA_SHEET
+    sheet.append(QA_HEADERS)
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = "A1:D1"
+    for column, width in zip("ABCD", (22, 16, 28, 24)):
+        sheet.column_dimensions[column].width = width
+    for cell, description in zip(
+        sheet[1],
+        (
+            "Unique declared .ces filename, such as advance.ces.",
+            "One-based Entry order in the target data File.",
+            "Exact displayed scalar path, such as Cost.",
+            "Excel formula whose saved calculated result is the expected value.",
+        ),
+    ):
+        cell.comment = Comment(description, "CTPEd Python")
+    output = BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
+
+
 def parse_rules_workbook(data: bytes) -> tuple[TransformRule, ...]:
     """Validate an uploaded XLSX and return its ordered rules.
 
@@ -191,19 +270,26 @@ def parse_rules_workbook(data: bytes) -> tuple[TransformRule, ...]:
         if workbook.sheetnames != ["Rules"]:
             raise ValueError("workbook must contain exactly one worksheet named Rules")
         sheet = workbook["Rules"]
-        if sheet.max_column != len(RULE_HEADERS):
-            raise ValueError("Rules worksheet must have exactly four columns")
+        if sheet.max_column not in {len(RULE_HEADERS), len(TARGET_RULE_HEADERS)}:
+            raise ValueError("Rules worksheet must have exactly four or six columns")
         if sheet.max_row > MAX_RULES + 1:
             raise ValueError(f"Rules worksheet may contain at most {MAX_RULES} rules")
         header = tuple(cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1)))
-        if header != RULE_HEADERS:
+        if header == RULE_HEADERS:
+            headers = RULE_HEADERS
+        elif header == TARGET_RULE_HEADERS:
+            headers = TARGET_RULE_HEADERS
+        else:
             raise ValueError(
-                "Rules row 1 headers must be: " + ", ".join(RULE_HEADERS)
+                "Rules row 1 headers must be: "
+                + ", ".join(RULE_HEADERS)
+                + " or "
+                + ", ".join(TARGET_RULE_HEADERS)
             )
 
         parsed: list[TransformRule] = []
         for row_number, cells in enumerate(
-            sheet.iter_rows(min_row=2, max_col=len(RULE_HEADERS)), start=2
+            sheet.iter_rows(min_row=2, max_col=len(headers)), start=2
         ):
             values = tuple(cell.value for cell in cells)
             if all(value is None or value == "" for value in values):
@@ -211,8 +297,21 @@ def parse_rules_workbook(data: bytes) -> tuple[TransformRule, ...]:
             if any(cell.data_type == "f" for cell in cells):
                 raise ValueError(f"Rules row {row_number}: Excel formulas are not supported")
             if any(value is None or (isinstance(value, str) and not value.strip()) for value in values):
-                raise ValueError(f"Rules row {row_number}: all four cells are required")
-            structure_file, field_path, operation, operand_value = values
+                raise ValueError(f"Rules row {row_number}: all {len(headers)} cells are required")
+            if headers == RULE_HEADERS:
+                structure_file, field_path, operation, operand_value = values
+                entry_name = None
+                input_value = None
+            else:
+                structure_file, entry_name, field_path, input_value_value, operation, operand_value = values
+                if not isinstance(entry_name, str) or not entry_name.strip():
+                    raise ValueError(f"Rules row {row_number}: EntryName must be nonempty text")
+                if isinstance(input_value_value, bool) or not isinstance(
+                    input_value_value, (str, int, float)
+                ):
+                    raise ValueError(f"Rules row {row_number}: InputValue must be text or a number")
+                entry_name = entry_name.strip()
+                input_value = str(input_value_value).strip()
             if not isinstance(structure_file, str) or Path(structure_file).name != structure_file:
                 raise ValueError(f"Rules row {row_number}: StructureFile must be a .ces basename")
             if Path(structure_file).suffix.casefold() != ".ces":
@@ -242,6 +341,8 @@ def parse_rules_workbook(data: bytes) -> tuple[TransformRule, ...]:
                     field_path.strip(),
                     canonical_operation,
                     operand,
+                    entry_name,
+                    input_value,
                 )
             )
         if not parsed:
@@ -249,6 +350,107 @@ def parse_rules_workbook(data: bytes) -> tuple[TransformRule, ...]:
         return tuple(parsed)
     finally:
         workbook.close()
+
+
+def parse_qa_workbook(data: bytes) -> tuple[QAExpectation, ...]:
+    """Read Excel formulas and their saved cached scalar results.
+
+    Require: data is a bounded .xlsx upload or local workbook byte stream.
+    Guarantee: return unique, one-based target expectations without evaluating formulas.
+    Maintain: pair formula and data-only workbook views by identical row and column.
+    Assert: every expected cell is formula-typed and has a usable cached value.
+    """
+    if not isinstance(data, bytes):
+        raise TypeError("QA workbook must be bytes")
+    if not data or len(data) > MAX_WORKBOOK_BYTES:
+        raise ValueError("QA workbook must be nonempty and no larger than 10 MiB")
+    formula_book = None
+    try:
+        formula_book = load_workbook(BytesIO(data), read_only=True, data_only=False)
+        value_book = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException, OSError, ValueError, KeyError, EOFError) as error:
+        if formula_book is not None:
+            formula_book.close()
+        raise ValueError(f"cannot read QA XLSX workbook: {error}") from error
+    try:
+        if formula_book.sheetnames != [QA_SHEET] or value_book.sheetnames != [QA_SHEET]:
+            raise ValueError(f"QA workbook must contain exactly one worksheet named {QA_SHEET}")
+        formula_sheet = formula_book[QA_SHEET]
+        value_sheet = value_book[QA_SHEET]
+        if formula_sheet.max_column != len(QA_HEADERS):
+            raise ValueError(f"{QA_SHEET} worksheet must have exactly four columns")
+        if formula_sheet.max_row > MAX_QA_ROWS + 1:
+            raise ValueError(f"{QA_SHEET} worksheet may contain at most {MAX_QA_ROWS} rows")
+        header = tuple(
+            cell.value for cell in next(formula_sheet.iter_rows(min_row=1, max_row=1))
+        )
+        if header != QA_HEADERS:
+            raise ValueError(f"{QA_SHEET} row 1 headers must be: " + ", ".join(QA_HEADERS))
+
+        expectations: list[QAExpectation] = []
+        seen: set[tuple[str, int, str]] = set()
+        formula_rows = formula_sheet.iter_rows(
+            min_row=2, max_col=len(QA_HEADERS)
+        )
+        value_rows = value_sheet.iter_rows(
+            min_row=2, max_col=len(QA_HEADERS), values_only=True
+        )
+        for row_number, (formula_cells, values) in enumerate(
+            zip(formula_rows, value_rows), start=2
+        ):
+            formula_values = tuple(cell.value for cell in formula_cells)
+            if all(value is None or value == "" for value in formula_values):
+                continue
+            if any(
+                value is None or (isinstance(value, str) and not value.strip())
+                for value in formula_values[:3]
+            ):
+                raise ValueError(f"{QA_SHEET} row {row_number}: first three cells are required")
+            structure_file, entry_ordinal_value, field_path, formula = formula_values
+            expected = values[3]
+            if not isinstance(structure_file, str) or Path(structure_file).name != structure_file:
+                raise ValueError(f"{QA_SHEET} row {row_number}: StructureFile must be a .ces basename")
+            if Path(structure_file).suffix.casefold() != ".ces":
+                raise ValueError(f"{QA_SHEET} row {row_number}: StructureFile must end in .ces")
+            if isinstance(entry_ordinal_value, bool) or not isinstance(
+                entry_ordinal_value, (int, float)
+            ) or not float(entry_ordinal_value).is_integer() or entry_ordinal_value < 1:
+                raise ValueError(f"{QA_SHEET} row {row_number}: EntryOrdinal must be a positive integer")
+            if not isinstance(field_path, str):
+                raise ValueError(f"{QA_SHEET} row {row_number}: FieldPath must be text")
+            if formula_cells[3].data_type != "f":
+                raise ValueError(f"{QA_SHEET} row {row_number}: Expected must be an Excel formula")
+            if expected is None or isinstance(expected, bool) or not isinstance(
+                expected, (str, int, float)
+            ):
+                raise ValueError(
+                    f"{QA_SHEET} row {row_number}: Expected formula has no cached scalar result"
+                )
+            if isinstance(expected, float) and not math.isfinite(expected):
+                raise ValueError(f"{QA_SHEET} row {row_number}: Expected cache must be finite")
+            if isinstance(expected, str) and expected.startswith("#"):
+                raise ValueError(f"{QA_SHEET} row {row_number}: Expected formula returned an Excel error")
+            ordinal = int(entry_ordinal_value)
+            key = (structure_file.casefold(), ordinal, field_path.casefold())
+            if key in seen:
+                raise ValueError(f"{QA_SHEET} row {row_number}: duplicate expectation key")
+            seen.add(key)
+            expectations.append(
+                QAExpectation(
+                    row_number,
+                    structure_file.strip(),
+                    ordinal,
+                    field_path.strip(),
+                    str(formula).strip(),
+                    expected,
+                )
+            )
+        if not expectations:
+            raise ValueError(f"{QA_SHEET} worksheet must contain at least one expectation")
+        return tuple(expectations)
+    finally:
+        formula_book.close()
+        value_book.close()
 
 
 def _load_document(
@@ -329,8 +531,120 @@ def _samples_before(
     return tuple(result)
 
 
+def _qa_values_match(actual: str, expected: str | int | float) -> bool:
+    """Compare a CTPEd scalar with an Excel cached scalar.
+
+    Require: actual is the serialized scalar held by a FieldInstance.
+    Guarantee: compare numeric cells by decimal value and text cells exactly.
+    Maintain: do not coerce booleans or evaluate either formula language.
+    Assert: malformed numeric strings simply produce a mismatch.
+    """
+    if isinstance(expected, str):
+        return actual == expected
+    if isinstance(expected, bool):
+        return False
+    try:
+        actual_number = Decimal(actual)
+        expected_number = Decimal(str(expected))
+    except InvalidOperation:
+        return False
+    return actual_number.is_finite() and expected_number.is_finite() and actual_number == expected_number
+
+
+def _compare_qa(
+    document: LoadedProject,
+    rules: tuple[TransformRule, ...],
+    expectations: tuple[QAExpectation, ...],
+) -> tuple[QAResult, ...]:
+    """Compare complete expectation coverage against final in-memory values.
+
+    Require: all rules have completed on this fresh project and expectations are parsed.
+    Guarantee: return one comparison per expected value or raise on coverage errors.
+    Maintain: resolve target models through the same declared-File path as rule execution.
+    Assert: every targeted Entry/field pair has exactly one expectation.
+    """
+    target_files: dict[tuple[str, str], tuple[DataFile, str]] = {}
+    for rule in rules:
+        file_model = _rule_file(document, rule)
+        target_files[(rule.structure_file.casefold(), rule.field_path.casefold())] = (
+            file_model,
+            rule.field_path,
+        )
+
+    expected_by_key = {
+        (row.structure_file.casefold(), row.entry_ordinal, row.field_path.casefold()): row
+        for row in expectations
+    }
+    target_keys: set[tuple[str, int, str]] = set()
+    for rule in rules:
+        file_model = target_files[(rule.structure_file.casefold(), rule.field_path.casefold())][0]
+        if rule.entry_name is None:
+            ordinals = range(1, file_model.entries.count + 1)
+        else:
+            matches = tuple(
+                ordinal
+                for ordinal, entry in enumerate(file_model.entries, start=1)
+                if entry.name.casefold() == rule.entry_name.casefold()
+            )
+            if len(matches) != 1:
+                condition = "missing" if not matches else "ambiguous"
+                raise ValueError(
+                    f"Rules row {rule.row_number}: EntryName {rule.entry_name!r} is {condition}"
+                )
+            ordinals = matches
+        target_keys.update(
+            (rule.structure_file.casefold(), ordinal, rule.field_path.casefold())
+            for ordinal in ordinals
+        )
+    missing = target_keys - set(expected_by_key)
+    extra = set(expected_by_key) - target_keys
+    if missing:
+        structure_file, ordinal, field_path = sorted(missing)[0]
+        raise ValueError(
+            f"QA workbook is missing an expectation for {structure_file} "
+            f"Entry {ordinal} field {field_path}"
+        )
+    if extra:
+        expectation = next(
+            row for key, row in expected_by_key.items() if key in extra
+        )
+        raise ValueError(
+            f"{QA_SHEET} row {expectation.row_number}: expectation does not match a rule target"
+        )
+
+    results: list[QAResult] = []
+    for expectation in expectations:
+        target_key = (
+            expectation.structure_file.casefold(),
+            expectation.field_path.casefold(),
+        )
+        file_model, rule_field_path = target_files[target_key]
+        entry = file_model.entries.item(expectation.entry_ordinal)
+        instance = file_model._mass_modify_instance(entry, rule_field_path)
+        if instance is None or not isinstance(instance.value, str) or instance.field.inferred:
+            raise ValueError(
+                f"{QA_SHEET} row {expectation.row_number}: target value is missing or not a declared scalar"
+            )
+        results.append(
+            QAResult(
+                expectation.row_number,
+                expectation.structure_file,
+                expectation.entry_ordinal,
+                entry.name,
+                expectation.field_path,
+                expectation.formula,
+                expectation.expected,
+                instance.value,
+                _qa_values_match(instance.value, expectation.expected),
+            )
+        )
+    return tuple(results)
+
+
 def _execute_rules(
-    document: LoadedProject, rules: tuple[TransformRule, ...]
+    document: LoadedProject,
+    rules: tuple[TransformRule, ...],
+    expectations: tuple[QAExpectation, ...] | None = None,
 ) -> TransformRun:
     """Execute ordered rules on the request's disposable project model.
 
@@ -343,13 +657,31 @@ def _execute_rules(
     for rule in rules:
         file_model = _rule_file(document, rule)
         before = _samples_before(file_model, rule.field_path)
+        ordinals: tuple[int, ...] | None = None
+        if rule.entry_name is not None:
+            matches = tuple(
+                ordinal
+                for ordinal, entry in enumerate(file_model.entries, start=1)
+                if entry.name.casefold() == rule.entry_name.casefold()
+            )
+            if len(matches) != 1:
+                condition = "missing" if not matches else "ambiguous"
+                raise ValueError(
+                    f"Rules row {rule.row_number}: EntryName {rule.entry_name!r} is {condition}"
+                )
+            ordinals = matches
+            assert rule.input_value is not None
+            file_model.mass_modify(
+                rule.field_path, "set", rule.input_value, entry_ordinals=ordinals
+            )
+        progress_total = len(ordinals) if ordinals is not None else file_model.entries.count
         reference = lambda structure_file, entry_name, field_path: (
             resolve_project_formula_reference(
                 document, structure_file, entry_name, field_path
             )
         )
         with tqdm(
-            total=file_model.entries.count,
+            total=progress_total,
             desc=f"{rule.structure_file}:{rule.field_path}",
             unit="entry",
             leave=False,
@@ -370,6 +702,7 @@ def _execute_rules(
                 rule.field_path,
                 rule.operation,
                 rule.operand,
+                entry_ordinals=ordinals,
                 reference_resolver=reference if rule.operation == "formula" else None,
                 progress_callback=update_progress,
             )
@@ -384,7 +717,10 @@ def _execute_rules(
             }
             for ordinal, _name, old_value in before
             if ordinal in after_by_ordinal and old_value != after_by_ordinal[ordinal][1]
+            and (ordinals is None or ordinal in ordinals)
         )[:10]
+        if ordinals is not None:
+            changed_count = len(samples)
         results.append(
             RuleResult(
                 rule.row_number,
@@ -396,6 +732,7 @@ def _execute_rules(
             )
         )
 
+    qa_results = _compare_qa(document, rules, expectations) if expectations is not None else ()
     changed_files: list[tuple[Path, bytes]] = []
     data_root = document.data_root.resolve()
     for file_model in document.project.files:
@@ -413,7 +750,10 @@ def _execute_rules(
             if relative.is_absolute() or ".." in relative.parts:
                 raise ValueError(f"changed File path escapes the project data root: {source}")
             changed_files.append((relative, serialized))
-    return TransformRun(tuple(results), tuple(changed_files), data_root)
+    qa_passed = all(result.matched for result in qa_results) if expectations is not None else None
+    return TransformRun(
+        tuple(results), tuple(changed_files), data_root, qa_results, qa_passed
+    )
 
 
 def _run_upload(
@@ -422,6 +762,7 @@ def _run_upload(
     template_path: str,
     structure_root: str,
     language: str | None,
+    qa_workbook_data: bytes | None = None,
 ) -> TransformRun:
     """Parse and execute one preview/apply request without file writes.
 
@@ -431,8 +772,11 @@ def _run_upload(
     Assert: source Files remain byte-identical after simulation.
     """
     rules = parse_rules_workbook(workbook_data)
+    expectations = (
+        parse_qa_workbook(qa_workbook_data) if qa_workbook_data is not None else None
+    )
     document = _load_document(gamefile_path, template_path, structure_root, language)
-    return _execute_rules(document, rules)
+    return _execute_rules(document, rules, expectations)
 
 
 def _response_payload(run: TransformRun) -> dict[str, Any]:
@@ -446,6 +790,11 @@ def _response_payload(run: TransformRun) -> dict[str, Any]:
     return {
         "rules": [asdict(result) for result in run.results],
         "changed_files": [path.as_posix() for path, _data in run.changed_files],
+        "qa_passed": run.qa_passed,
+        "qa_checked": len(run.qa_results),
+        "qa_mismatches": [
+            asdict(result) for result in run.qa_results if not result.matched
+        ],
     }
 
 
@@ -459,6 +808,10 @@ def _publish_overlay(
     Maintain: source data root is never a destination or ancestor of output.
     Assert: each file is staged beneath a temporary sibling before rename.
     """
+    if run.qa_passed is False:
+        raise ValueError(
+            f"QA failed: {sum(not result.matched for result in run.qa_results)} value mismatch(es)"
+        )
     destination = Path(output_directory).resolve()
     source_root = run.data_root.resolve()
     if destination.exists():
@@ -516,6 +869,22 @@ def workbook_template() -> Response:
     )
 
 
+@app.get("/v1/transforms/qa-template")
+def qa_workbook_template() -> Response:
+    """Return the blank workbook for cached Excel expectations.
+
+    Require: openpyxl is installed through the optional API dependencies.
+    Guarantee: return one CTPEdQA sheet with the exact expectation headers.
+    Maintain: generate workbook bytes in memory only.
+    Assert: the Expected column is documented as an Excel formula column.
+    """
+    return Response(
+        create_qa_workbook(),
+        media_type=WORKBOOK_MEDIA_TYPE,
+        headers={"Content-Disposition": 'attachment; filename="ctpedit-qa.xlsx"'},
+    )
+
+
 def _read_upload(workbook: UploadFile) -> bytes:
     """Read one bounded XLSX upload.
 
@@ -550,12 +919,13 @@ def preview_transform(
     template_path: str = Form(...),
     structure_root: str = Form(...),
     language: str | None = Form(default=None),
+    qa_workbook: UploadFile | None = UploadField(default=None),
 ) -> dict[str, Any]:
-    """Preview the uploaded rule sequence without writing files.
+    """Preview rules and optionally compare their output with Excel expectations.
 
-    Require: workbook and project path fields are supplied as multipart data.
-    Guarantee: return ordered counts and samples or HTTP 422.
-    Maintain: only a freshly loaded in-memory project can be changed.
+    Require: workbook and project paths are supplied as multipart data.
+    Guarantee: return ordered counts, samples, and optional QA results or HTTP 422.
+    Maintain: only freshly loaded in-memory models are changed.
     Assert: source data bytes remain untouched.
     """
     try:
@@ -565,11 +935,14 @@ def preview_transform(
             template_path,
             structure_root,
             language,
+            _read_upload(qa_workbook) if qa_workbook is not None else None,
         )
     except (OSError, ValueError, TypeError, IndexError, ArithmeticError, NotImplementedError) as error:
         raise _http_error(error) from error
     finally:
         workbook.file.close()
+        if qa_workbook is not None:
+            qa_workbook.file.close()
     return _response_payload(run)
 
 
@@ -581,13 +954,14 @@ def apply_transform(
     structure_root: str = Form(...),
     output_directory: str = Form(...),
     language: str | None = Form(default=None),
+    qa_workbook: UploadFile | None = UploadField(default=None),
 ) -> dict[str, Any]:
-    """Apply rules to a fresh project and publish a new overlay.
+    """Apply rules, enforce optional QA, and publish a new overlay.
 
     Require: multipart fields include a new output directory outside data_root.
     Guarantee: return rule results and overlay path or HTTP 422.
     Maintain: never write to source Gamefile, descriptor, or data paths.
-    Assert: errors leave no published partial overlay.
+    Assert: QA mismatch or another error leaves no published overlay.
     """
     try:
         workbook_data = _read_upload(workbook)
@@ -597,18 +971,107 @@ def apply_transform(
             template_path,
             structure_root,
             language,
+            _read_upload(qa_workbook) if qa_workbook is not None else None,
         )
+        if run.qa_passed is False:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": "QA mismatch; no output was published",
+                    "qa_mismatches": [
+                        asdict(result) for result in run.qa_results if not result.matched
+                    ],
+                },
+            )
         destination = _publish_overlay(run, output_directory)
+    except HTTPException:
+        raise
     except (OSError, ValueError, TypeError, IndexError, ArithmeticError, NotImplementedError) as error:
         raise _http_error(error) from error
     finally:
         workbook.file.close()
+        if qa_workbook is not None:
+            qa_workbook.file.close()
     result = _response_payload(run)
     result["output_directory"] = str(destination)
     return result
 
 
+def _cli_parser() -> argparse.ArgumentParser:
+    """Build the explicit apply command line contract.
+
+    Require: argparse is available in the Python standard library.
+    Guarantee: require all inputs needed for rules, QA, and overlay publication.
+    Maintain: the CLI has no hidden project or workbook defaults.
+    Assert: output directory is always caller-selected.
+    """
+    parser = argparse.ArgumentParser(
+        prog="transform_api.py apply",
+        description="Apply CTPEd workbook rules, compare Excel QA values, and stage an overlay.",
+    )
+    parser.add_argument("--rules-workbook", required=True, type=Path)
+    parser.add_argument("--qa-workbook", required=True, type=Path)
+    parser.add_argument("--gamefile", required=True)
+    parser.add_argument("--template", required=True)
+    parser.add_argument("--structure-root", required=True)
+    parser.add_argument("--output-directory", required=True)
+    parser.add_argument("--language", default=None)
+    return parser
+
+
+def _read_local_workbook(path: Path, label: str) -> bytes:
+    """Read a bounded local XLSX for the CLI entry point.
+
+    Require: path is a caller-supplied readable .xlsx file.
+    Guarantee: return at most MAX_WORKBOOK_BYTES of workbook bytes.
+    Maintain: never change the caller's workbook.
+    Assert: file type and size are checked before parsing.
+    """
+    if path.suffix.casefold() != ".xlsx":
+        raise ValueError(f"{label} must use the .xlsx extension")
+    if path.stat().st_size > MAX_WORKBOOK_BYTES:
+        raise ValueError(f"{label} must be no larger than 10 MiB")
+    data = path.read_bytes()
+    if not data or len(data) > MAX_WORKBOOK_BYTES:
+        raise ValueError(f"{label} must be nonempty and no larger than 10 MiB")
+    return data
+
+
+def _run_cli(argv: list[str] | None = None) -> int:
+    """Apply one QA-gated transformation run from local workbook paths.
+
+    Require: caller supplies all paths accepted by _cli_parser.
+    Guarantee: print one JSON result and return 0 only after successful publication.
+    Maintain: use the same parser, transform, comparison, and publisher as API calls.
+    Assert: QA mismatch returns nonzero before creating an output directory.
+    """
+    arguments = _cli_parser().parse_args(argv)
+    try:
+        run = _run_upload(
+            _read_local_workbook(arguments.rules_workbook, "Rules workbook"),
+            arguments.gamefile,
+            arguments.template,
+            arguments.structure_root,
+            arguments.language,
+            _read_local_workbook(arguments.qa_workbook, "QA workbook"),
+        )
+        payload = _response_payload(run)
+        if run.qa_passed is not True:
+            print(json.dumps(payload, indent=2), file=sys.stderr)
+            print("QA failed; no output was published", file=sys.stderr)
+            return 2
+        destination = _publish_overlay(run, str(arguments.output_directory))
+        payload["output_directory"] = str(destination)
+        print(json.dumps(payload, indent=2))
+        return 0
+    except (OSError, ValueError, TypeError, IndexError, ArithmeticError, NotImplementedError) as error:
+        print(json.dumps({"error": str(error)}, indent=2), file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "apply":
+        raise SystemExit(_run_cli(sys.argv[2:]))
     import uvicorn
 
     uvicorn.run(app, host="127.0.0.1", port=8765)

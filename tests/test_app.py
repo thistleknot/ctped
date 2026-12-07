@@ -421,6 +421,11 @@ class TestUndo:
         window._toggle_file_editable()
         assert str(window.undo_button.cget("state")) == tk.DISABLED
         window.undo()
+        assert len(window._undo_stack) == 1
+        with pytest.raises(PermissionError, match="File is not editable"):
+            window.data_file.to_bytes()
+        window.editable_file.set(True)
+        window._toggle_file_editable()
         assert window.data_file.to_bytes() == edited
 
 
